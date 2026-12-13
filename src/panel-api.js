@@ -323,8 +323,9 @@ class PanelRuntime {
 
   /** 该实例当前的启动登记（若有）。 */
   activeLaunch(workspace, instanceId) {
+    const wsKey = lowerKey(path.resolve(workspace))
     for (const rec of this.launches.values()) {
-      if (rec.workspace === workspace && rec.instanceId === instanceId && rec.status !== 'exited' && rec.status !== 'failed' && rec.status !== 'stopped') {
+      if (lowerKey(path.resolve(rec.workspace)) === wsKey && rec.instanceId === instanceId && rec.status !== 'exited' && rec.status !== 'failed' && rec.status !== 'stopped') {
         return this.launchView(rec)
       }
     }
@@ -473,7 +474,10 @@ class PanelRuntime {
 
   dispose() {
     // 不杀游戏：面板关闭/插件卸载不代表用户要结束正在跑的游戏。
-    // 但仍要把仍在运行的登记落盘，重载后才能拒绝重复启动。
+    // 但仍要把仍在运行的登记落盘，并清理未触发的 stopTimer 避免定时器泄漏。
+    for (const rec of this.launches.values()) {
+      if (rec.stopTimer) { clearTimeout(rec.stopTimer); rec.stopTimer = null }
+    }
     this.persistLaunches()
     this.launches.clear()
     this.scanCache.clear()
@@ -487,9 +491,9 @@ function projectOf(scanResult, profile) {
   return scanResult.projects.find((p) => p.relPath === profile.projectRelPath)
 }
 
-/** 给一个实例补齐面板需要的工程信息与目录统计。 */
+/** 给一个实例补齐面板需要的工程信息与目录统计（复用 runtime 8 秒缓存）。 */
 function enrichInstance(runtime, workspace, profile, project) {
-  const extras = readInstanceExtras(profile)
+  const extras = runtime.extras(profile)
   const active = runtime.activeLaunch(workspace, profile.instanceId)
   let gameLog = null
   try {
@@ -849,6 +853,8 @@ function defaultWorkspace(runtime) {
  * Agent 工具仍然可用。
  * @param ctx - Host 插件上下文。
  */
+export { PanelRuntime, stateData, dispatch }
+
 export function registerPanelApi(ctx, options = {}) {
   // 纯工具测试或极简组合里可能没有 Cordis 的 ctx.inject；面板 API 是可选能力。
   if (typeof ctx?.inject !== 'function') return

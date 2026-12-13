@@ -55,7 +55,11 @@ function findProjects(root, maxDepth = 4, budget = {}) {
     let entries
     try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
 
-    if (entries.some((e) => e.isFile() && (e.name === 'gradlew.bat' || e.name === 'gradlew'))) {
+    const hasWrapper = entries.some((e) => e.isFile() && (e.name === 'gradlew.bat' || e.name === 'gradlew'))
+    const hasStandaloneGradle = !hasWrapper
+      && entries.some((e) => e.isFile() && (e.name === 'settings.gradle' || e.name === 'settings.gradle.kts'))
+      && entries.some((e) => e.isFile() && (e.name === 'build.gradle' || e.name === 'build.gradle.kts'))
+    if (hasWrapper || hasStandaloneGradle) {
       const rel = path.relative(root, dir)
       // 工作区根自身若是工程也要算；其下的模板/脚手架目录（段名以 _ 开头）不算
       const segs = rel === '' ? [] : rel.split(path.sep)
@@ -80,8 +84,10 @@ function firstMatch(text, re) {
 }
 
 function detectProject(dir, root) {
-  const buildGradle = path.join(dir, 'build.gradle')
-  if (!fs.existsSync(buildGradle)) return null
+  const groovyBuild = path.join(dir, 'build.gradle')
+  const ktsBuild = path.join(dir, 'build.gradle.kts')
+  const buildGradle = fs.existsSync(groovyBuild) ? groovyBuild : fs.existsSync(ktsBuild) ? ktsBuild : null
+  if (!buildGradle) return null
   let gradleText
   try { gradleText = fs.readFileSync(buildGradle, 'utf8') } catch { return null }
 
@@ -103,8 +109,8 @@ function detectProject(dir, root) {
 
   const supportsInstance = /-Pinstance/.test(gradleText) || /findProperty\(\s*['"]instance['"]/.test(gradleText)
 
-  const mcVersion = firstMatch(all, /minecraft_version\s*[=:]\s*([0-9][\w.-]*)/)
-    || firstMatch(all, /minecraft\s+["']([^"']+)["']/) || ''
+  const mcVersion = firstMatch(all, /minecraft_version\s*[=:]\s*['"]?([0-9][\w.-]*)/)
+    || firstMatch(all, /minecraft\s*\(?\s*["']([^"']+)["']/) || ''
 
   let java = Number(firstMatch(all, /JavaLanguageVersion\.of\((\d+)\)/)
     || firstMatch(all, /sourceCompatibility\s*=\s*(?:JavaVersion\.VERSION_)?(\d+)/) || 0)
@@ -282,14 +288,22 @@ export function createInstance(workspace, { project: projectName, instance, copy
   return { project, profile, inheritedOptions: inherited }
 }
 
-/** 删除实例目录（调用方需确认）。可用 runConfigName 或 project+instance 定位。 */
-export function deleteInstance(workspace, { project: projectName, instance, runConfigName } = {}) {
+/** 删除实例目录（调用方需确认）。优先按 instanceId，其次 runConfigName 或 project+instance 定位。 */
+export function deleteInstance(workspace, { project: projectName, instance, runConfigName, instanceId } = {}) {
   let profile
-  if (runConfigName) {
+  if (instanceId || runConfigName) {
     const { profiles } = scan(workspace)
-    profile = profiles.find((p) => p.runConfigName === runConfigName)
+    const ref = instanceId || runConfigName
+    profile = profiles.find((p) => p.instanceId === ref)
     if (!profile) {
-      throw new Error(`找不到实例「${runConfigName}」。可用：${profiles.map((p) => p.runConfigName).join(', ')}`)
+      const matches = profiles.filter((p) => p.runConfigName === ref)
+      if (matches.length > 1) {
+        throw new Error(`实例名「${ref}」存在重名，请改用 instanceId：${matches.map((p) => p.instanceId).join(', ')}`)
+      }
+      profile = matches[0]
+    }
+    if (!profile) {
+      throw new Error(`找不到实例「${ref}」。可用：${profiles.map((p) => p.instanceId).join(', ')}`)
     }
   } else {
     ({ profile } = findProfile(workspace, projectName, instance))
@@ -323,10 +337,13 @@ export function importMod(profile, sourceJar, enabled = true) {
   fs.mkdirSync(profile.modsDir, { recursive: true })
   const fileName = path.basename(sourceJar).replace(/\.disabled$/i, '')
   const target = path.join(profile.modsDir, fileName)
-  fs.copyFileSync(sourceJar, target)
   const off = `${target}.disabled`
-  if (fs.existsSync(off)) fs.rmSync(off, { force: true })
-  if (!enabled) fs.renameSync(target, off)
+  const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p))
+  if (norm(sourceJar) !== norm(target)) {
+    fs.copyFileSync(sourceJar, target)
+  }
+  if (norm(sourceJar) !== norm(off) && fs.existsSync(off)) fs.rmSync(off, { force: true })
+  if (!enabled && norm(sourceJar) !== norm(off)) fs.renameSync(target, off)
   return { fileName, mods: readMods(profile.modsDir) }
 }
 
@@ -363,13 +380,11 @@ export function scanModCandidates(workspace) {
   return out.sort((a, b) => a.fileName.localeCompare(b.fileName))
 }
 
-/** 读实例日志尾部。 */
+/** 读实例日志尾部（有界读取最后 512 KiB，避免大日志 OOM）。 */
 export function readLog(profile, tailLines = 120) {
-  if (!fs.existsSync(profile.logFile)) return { exists: false, text: '', path: profile.logFile }
-  const text = fs.readFileSync(profile.logFile, 'utf8')
-  const lines = text.split(/\r?\n/)
-  const tail = lines.slice(Math.max(0, lines.length - tailLines)).join('\n')
-  return { exists: true, text: tail, path: profile.logFile, totalLines: lines.length }
+  const r = readTextTail(profile.logFile, tailLines, 512 * 1024)
+  if (!r.exists) return { exists: false, text: '', path: profile.logFile }
+  return { exists: true, text: r.text, path: profile.logFile, totalLines: r.totalLines ?? 0, truncated: r.truncated }
 }
 
 /**
@@ -408,6 +423,7 @@ export function readTextTail(file, tailLines = 160, maxBytes = 262144) {
     text: tail,
     path: file,
     bytes: size,
+    totalLines: lines.length,
     updatedAt: st.mtime.toISOString(),
     truncated: start > 0,
   }
@@ -472,8 +488,8 @@ export function readInstanceExtras(profile) {
 }
 
 /**
- * 快速探测一个工作区里有没有「支持实例隔离」的模组工程。
- * 只下潜两层并限制访问的目录数，用于右侧栏列出多个已注册工作区时的预算内扫描。
+ * 快速探测一个工作区里有没有 Minecraft 模组工程（支持 gradlew / gradlew.bat / build.gradle / build.gradle.kts，
+ * 与 detectProject 判定一致，包含普通默认 run/ 工程与 -Pinstance 多实例工程）。
  */
 export function probeWorkspace(root) {
   let exists = false
@@ -488,12 +504,12 @@ export function probeWorkspace(root) {
     visited++
     let entries
     try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
-    const hasGradlew = entries.some((e) => e.isFile() && e.name === 'gradlew.bat')
-    if (hasGradlew) {
-      try {
-        const text = fs.readFileSync(path.join(dir, 'build.gradle'), 'utf8')
-        if (/-Pinstance/.test(text) || /findProperty\(\s*['"]instance['"]/.test(text)) projectCount++
-      } catch { /* 没有 build.gradle 或读不到 */ }
+    const hasWrapper = entries.some((e) => e.isFile() && (e.name === 'gradlew.bat' || e.name === 'gradlew'))
+    const hasStandalone = !hasWrapper
+      && entries.some((e) => e.isFile() && (e.name === 'settings.gradle' || e.name === 'settings.gradle.kts'))
+      && entries.some((e) => e.isFile() && (e.name === 'build.gradle' || e.name === 'build.gradle.kts'))
+    if (hasWrapper || hasStandalone) {
+      if (detectProject(dir, root)) projectCount++
     }
     if (depth >= 2) continue
     for (const e of entries) {

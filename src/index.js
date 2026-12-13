@@ -103,11 +103,21 @@ const loaderLabel = (l) => ({ fabric: 'Fabric', neoforge: 'NeoForge', forge: 'Fo
 
 const sizeText = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`)
 
-function findByRunConfigName(workspace, runConfigName) {
+function findByRunConfigName(workspace, ref) {
   const { projects, profiles } = scan(workspace)
-  const profile = profiles.find((p) => p.runConfigName === runConfigName)
+  const key = String(ref ?? '').trim()
+  // 优先精确匹配 instanceId（如 NeoForge\jojo:: 或 NeoForge/jojo::），消除同名工程歧义
+  const normId = (s) => String(s).replace(/\\/g, '/').toLowerCase()
+  let profile = profiles.find((p) => p.instanceId === key || normId(p.instanceId) === normId(key))
   if (!profile) {
-    throw new Error(`找不到实例「${runConfigName}」。可用：${profiles.map((p) => p.runConfigName).join(', ')}`)
+    const matches = profiles.filter((p) => p.runConfigName === key)
+    if (matches.length > 1) {
+      throw new Error(`实例名「${key}」存在多个同名工程，请改用 instanceId 消歧：${matches.map((p) => p.instanceId).join(', ')}`)
+    }
+    profile = matches[0]
+  }
+  if (!profile) {
+    throw new Error(`找不到实例「${key}」。可用：${profiles.map((p) => p.instanceId).join(', ')}`)
   }
   const project = projects.find((p) => p.relPath === profile.projectRelPath)
   return { project, profile }
@@ -241,8 +251,8 @@ export function apply(ctx, config = {}) {
         for (const m of src.profile.mods) {
           const base = m.fileName
           const candidate = [
-            `${src.profile.modsDir}\\${base}`,
-            `${src.profile.modsDir}\\${base}.disabled`,
+            path.join(src.profile.modsDir, base),
+            path.join(src.profile.modsDir, `${base}.disabled`),
           ].find((p) => { try { return fs.existsSync(p) } catch { return false } })
           if (!candidate) continue
           importMod(profile, candidate, m.enabled)
@@ -252,7 +262,7 @@ export function apply(ctx, config = {}) {
 
       let runConfigFile = ''
       if (args.writeIdeConfig !== false) {
-        const res = writeRunConfigs(workspace, { project: project.name })
+        const res = writeRunConfigs(workspace, { project: project.relPath })
         runConfigFile = res.written.find((w) => w.instanceId === profile.instanceId)?.file ?? ''
       }
 
@@ -319,9 +329,14 @@ export function apply(ctx, config = {}) {
       }
 
       if (wanted.length === 0) throw new Error(`${args.action} 需要 mods 列表`)
+      for (const w of wanted) {
+        if (typeof w !== 'string' || /[\\/]/.test(w) || w === '.' || w === '..') {
+          throw new Error(`非法的 mod 文件名：${w}`)
+        }
+      }
 
       if (args.action === 'only') {
-        const keep = new Set(wanted)
+        const keep = new Set(wanted.flatMap((w) => [w, w.endsWith('.jar') ? w.slice(0, -4) : `${w}.jar`]))
         for (const m of profile.mods) {
           const want = keep.has(m.fileName)
           if (m.enabled !== want) {
@@ -340,7 +355,7 @@ export function apply(ctx, config = {}) {
       } else if (args.action === 'remove') {
         for (const w of wanted) {
           for (const f of [w, `${w}.disabled`]) {
-            const p = `${profile.modsDir}\\${f}`
+            const p = path.join(profile.modsDir, f)
             try { if (fs.existsSync(p)) { fs.rmSync(p, { force: true }); changed.push(`删除 ${f}`) } } catch { /* 忽略 */ }
           }
         }
@@ -356,7 +371,7 @@ export function apply(ctx, config = {}) {
         }
       }
 
-      const after = findByRunConfigName(workspace, args.runConfigName).profile
+      const after = findByRunConfigName(workspace, profile.instanceId).profile
       return { runConfigName: after.runConfigName, mods: after.mods, candidates: [], changed }
     },
   }))

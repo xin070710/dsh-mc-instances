@@ -1420,13 +1420,19 @@ window.__ModuleLoader__.load({
           return owner?.path ?? null;
         }, [workspaceItems, sessionId]);
 
-        // 等 Workspace snapshot 就绪后再决定初始工作区；5 秒都没就绪则交给宿主默认值。
+        // 等 Workspace snapshot 就绪后再决定初始工作区；会话切换到其它工作区时自动跟随（除非用户手动切过）。
         useEffect(() => {
-          if (manualRef.current || workspace !== null) return undefined;
+          if (manualRef.current) return undefined;
           if (workspacePhase === 'ready') {
-            setWorkspace(sessionWorkspace ?? '');
+            if (sessionWorkspace && sessionWorkspace !== workspace) {
+              setWorkspace(sessionWorkspace);
+              setSelected(null);
+            } else if (workspace === null) {
+              setWorkspace(sessionWorkspace ?? '');
+            }
             return undefined;
           }
+          if (workspace !== null) return undefined;
           const timer = setTimeout(() => {
             if (!manualRef.current && workspacePhase !== 'ready') setWorkspace(sessionWorkspace ?? '');
           }, 5000);
@@ -1504,6 +1510,10 @@ window.__ModuleLoader__.load({
         }, [selected, workspace]);
 
         useEffect(() => {
+          setCandidates(null);
+        }, [workspace]);
+
+        useEffect(() => {
           if (modal?.kind !== 'import') return undefined;
           if (candidates !== null) return undefined;
           let alive = true;
@@ -1516,12 +1526,17 @@ window.__ModuleLoader__.load({
             }
           })();
           return () => { alive = false; };
-        }, [modal]);
+        }, [modal, candidates, workspace, selected]);
 
         const instanceList = data?.instances ?? [];
         const selectedInstance = detail ?? instanceList.find((item) => idOf(item) === selected) ?? null;
-        const launchOf = (key) => launches.find((l) => isActiveLaunch(l) && (idOf(l) === key || l.runConfigName === key)) ?? null;
-        const latestLaunchOf = (key) => launches.find((l) => idOf(l) === key || l.runConfigName === key) ?? null;
+        const activeWsLow = (data?.workspace || workspace || '').toLowerCase();
+        const sameLaunch = (l, key) => {
+          if (activeWsLow && l.workspace && String(l.workspace).toLowerCase() !== activeWsLow) return false;
+          return l.instanceId ? l.instanceId === key : l.runConfigName === key;
+        };
+        const launchOf = (key) => launches.find((l) => isActiveLaunch(l) && sameLaunch(l, key)) ?? null;
+        const latestLaunchOf = (key) => launches.find((l) => sameLaunch(l, key)) ?? null;
         const latest = selected ? latestLaunchOf(selected) : null;
         const activeLaunch = selected ? launchOf(selected) : null;
         const sepOf = (value) => (String(value).includes('\\') ? '\\' : '/');

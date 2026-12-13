@@ -1,0 +1,13 @@
+{
+  "name": "mc-instances",
+  "displayName": "MC 实例管理器",
+  "version": "1.1.0",
+  "description": "Minecraft mod-testing instance manager & launcher for Antigravity: PCL2-style right-sidebar panel (sidecar://mc-instances/mc-instances/), 1-click launch/stop, mod toggles, live game & Gradle logs, IntelliJ run configs, and 10 MCP tools shared with DeepSeek Harness.",
+  "logo": "assets/logo.svg",
+  "author": "XIN / Local",
+  "suggestedPrompts": [
+    "列出当前工作区的 Minecraft 测试实例，并打开 MC 实例管理器侧边栏",
+    "用 MC 实例启动器启动一个 Fabric/NeoForge 测试客户端，并查看启动日志",
+    "给工程新建一个隔离测试实例 dev2 并生成 IntelliJ 运行配置"
+  ]
+}

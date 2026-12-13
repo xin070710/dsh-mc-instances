@@ -1,7 +1,7 @@
 {
   "name": "dsh-mc-instances",
-  "version": "1.0.6",
-  "description": "Minecraft mod-testing instance manager for DeepSeek Harness: a PCL2-style right-sidebar panel that detects run/<name>/ profiles, launches/stops them, toggles mods, tails game and Gradle logs, creates/deletes instances and writes IntelliJ run configurations.",
+  "version": "1.1.0",
+  "description": "Minecraft mod-testing instance manager & multi-harness launcher (DeepSeek Harness, Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, Gemini CLI): PCL2-style panel, 10 MCP tools, launch/stop, mod toggles, live logs, and IntelliJ run configs.",
   "type": "module",
   "license": "MIT",
   "author": "XIN (https://github.com/xin070710)",
@@ -46,6 +46,8 @@
   },
   "files": [
     "src",
+    "bin",
+    "adapters",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -65,6 +67,10 @@
   },
   "scripts": {
     "test": "node --test",
+    "mcp": "node bin/mc-instances-mcp.mjs",
+    "server": "node bin/mc-instances-server.mjs",
+    "install-all": "node bin/install-all-harnesses.mjs --install-all",
+    "status": "node bin/install-all-harnesses.mjs --status",
     "pack:dry": "npm pack --dry-run"
   },
   "publishConfig": {

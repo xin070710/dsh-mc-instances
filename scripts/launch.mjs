@@ -37,7 +37,7 @@ if (!profile) {
 
 const r = launchInstance(project, profile, {
   side,
-  extraArgs: side === 'client' ? ['--args=--username Dev'] : ['--args=--nogui'],
+  extraArgs: side === 'client' ? ['--args=--username Dev'] : [],
 })
 
 console.log('已后台启动')

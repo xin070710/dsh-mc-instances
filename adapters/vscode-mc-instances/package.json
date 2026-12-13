@@ -1,0 +1,51 @@
+{
+  "name": "mc-instances-sidebar",
+  "displayName": "MC Instances Manager (Fabric / NeoForge / Forge)",
+  "description": "PCL2-style Minecraft mod-testing instance manager & launcher in the sidebar for Antigravity IDE, VS Code, Cursor & Windsurf.",
+  "version": "1.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:mcInstances.panel",
+    "onCommand:mcInstances.openBeside"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mc-instances-container",
+          "title": "MC 实例",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "mc-instances-container": [
+        {
+          "type": "webview",
+          "id": "mcInstances.panel",
+          "name": "MC 实例管理器"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "mcInstances.openBeside",
+        "title": "MC Instances: 打开 MC 实例管理器侧边栏 (Ctrl+Shift+M)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "mcInstances.openBeside",
+        "key": "ctrl+shift+m",
+        "mac": "cmd+shift+m"
+      }
+    ]
+  }
+}

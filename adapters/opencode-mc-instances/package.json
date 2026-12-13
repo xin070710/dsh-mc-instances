@@ -1,0 +1,19 @@
+{
+  "name": "opencode-mc-instances-companion",
+  "version": "1.1.0",
+  "description": "PCL2-style Minecraft mod-testing instance manager & launcher right-sidebar plugin for OpenCode Desktop",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  }
+}

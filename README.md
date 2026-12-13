@@ -8,7 +8,7 @@ English | [中文](README.zh.md)
 
 > **Right sidebar entry**: once the plugin loads, the session's right sidebar gains an “MC instances” tab. The “Minecraft instance manager” card on the guide page and the MC instances button in the session header open the same PCL2-style panel — instance cards, one-click start/stop, mod toggles and game/Gradle logs. Disabling the plugin removes these entry points; the panel only writes `run/`, `.idea/runConfigurations/`, and launch logs under the project's `logs/`, never project files.
 
-**Manage Minecraft mod-testing instances from inside DeepSeek Harness.**
+**Manage Minecraft mod-testing instances across DeepSeek Harness, Google Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, and Gemini CLI.**
 
 <img src="docs/preview.svg" alt="PCL2-style instance manager preview" width="900">
 
@@ -48,6 +48,27 @@ dsh plugin --profile web add github:xin070710/dsh-mc-instances
 
 Restart `dsh web`. No further configuration needed. On Desktop, install from **Settings → Plugins** so it lands in the profile the app actually uses.
 
+### Multi-Harness 1-Click Install (Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, Gemini CLI)
+
+Clone the repository and run the portable installer (`v1.1.0+`):
+
+```sh
+git clone https://github.com/xin070710/dsh-mc-instances.git
+cd dsh-mc-instances
+npm run status
+npm run install-all
+# Or pin a default workspace:
+node bin/install-all-harnesses.mjs --install-all --workspace="/path/to/your/mc-mods"
+```
+
+| Harness | Installed Component | Sidebar / UI Entry |
+|---|---|---|
+| **DeepSeek Harness (DSH)** | Native Cordis plugin + skill | Right-sidebar `MC instances` tab |
+| **Google Antigravity (v2.x)** | Stdio MCP (10 tools) + sidecar plugin (`mc-instances`) + rules & skill | `sidecar://mc-instances/mc-instances/` |
+| **Antigravity IDE / VS Code** | Stdio MCP + sidebar webview extension (`Ctrl+Shift+M`) | Auxiliary bar webview (`http://127.0.0.1:3412/embed`) |
+| **OpenCode Desktop & CLI** | Local MCP + SolidJS companion (`mc-instances-companion`) | `/mc-instances` panel (auto-hides on non-MC workspaces) |
+| **Claude Code / Claude Desktop / Codex / Kimi / Gemini CLI** | Universal Stdio MCP (`bin/mc-instances-mcp.mjs`) + MCP Apps (`ui://mc-instances/panel`) | `open_mc_instances_panel` / `http://127.0.0.1:3412/embed` |
+
 ## Usage
 
 Just talk to the agent:
@@ -69,9 +90,11 @@ Tools it can call:
 | `mc_mods` | `list` / `enable` / `disable` / `only` / `import` / `remove` / `candidates` |
 | `mc_instance_log` | Tail an instance log (120 lines by default, up to 2000) |
 | `mc_instance_launch` | Launch an instance in the background (`gradlew runClient -Pinstance=…`), returning the PID and log path immediately |
+| `mc_instance_stop` | Stop a running instance process tree cleanly by `launchId` or `runConfigName` |
 | `mc_instance_launch_log` | Tail the Gradle-side launch log (`logs/launch-<instance>-<side>.log`) |
 | `mc_ide_config` | Write IntelliJ run configs for all or one project (`server: true` → `runServer`) |
 | `mc_instance_delete` | Delete an instance directory |
+| `open_mc_instances_panel` | Ensure the local panel server (`:3412`) is running and return the Antigravity sidecar / embed URL |
 
 ## Configuration
 

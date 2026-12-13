@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "MC 实例管理器",
+  "description": "PCL2-style Minecraft mod-testing instance manager & launcher in Antigravity's side pane: scans Gradle Fabric/NeoForge/Forge projects, launches/stops isolated test instances, toggles mods, streams game/Gradle logs, and generates IntelliJ run configs.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "MC 实例管理器",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "MC 实例管理器"
+      }
+    ]
+  }
+}

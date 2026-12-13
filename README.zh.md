@@ -8,7 +8,7 @@
 
 > **右侧面板入口**：插件加载后，会话右侧栏多出「MC 实例」tab；在指南页点「MC 实例管理器」卡片，或点会话头部的 MC 实例按钮，打开的都是同一个 PCL2 风格面板——实例卡片、一键启动/停止、mod 开关、游戏/Gradle 日志都在里面。禁用插件后这些入口消失；面板只操作 `run/`、`.idea/runConfigurations/` 与工程的 `logs/` 启动日志，不改动工程文件。
 
-装在 DeepSeek Harness 里的 **Minecraft 模组测试实例管理器**。
+支持 DeepSeek Harness、Google Antigravity、OpenCode、VS Code、Claude、Codex、Kimi 与 Gemini CLI 的 **Minecraft 模组测试实例管理器**。
 
 <img src="docs/preview.svg" alt="PCL2 风格实例管理面板预览" width="900">
 
@@ -47,6 +47,27 @@ dsh plugin --profile web add github:xin070710/dsh-mc-instances
 
 装完重启 `dsh web` 即可，无需其它配置。桌面端请在应用内 **设置 → 插件** 安装，profile 名称以应用为准。
 
+### 多宿主一键安装（Antigravity、OpenCode、VS Code、Claude、Codex、Kimi、Gemini CLI）
+
+克隆仓库后执行多端安装器（`v1.1.0+`，自动记录 `~/.dsh/mc-instances/paths.json`，零硬编码路径）：
+
+```sh
+git clone https://github.com/xin070710/dsh-mc-instances.git
+cd dsh-mc-instances
+npm run status
+npm run install-all
+# 或显式指定默认模组工作区：
+node bin/install-all-harnesses.mjs --install-all --workspace="/path/to/your/mc-mods"
+```
+
+| 宿主 | 安装内容 | 侧边栏 / 面板入口 |
+|---|---|---|
+| **DeepSeek Harness (DSH)** | 原生 Cordis 插件 + 技能 | 右侧栏「MC 实例」tab |
+| **Google Antigravity (v2.x)** | Stdio MCP（10 工具）+ 侧边栏插件 `mc-instances` + 规则/技能 | `sidecar://mc-instances/mc-instances/` |
+| **Antigravity IDE / VS Code** | Stdio MCP + 右侧栏 Webview 扩展（`Ctrl+Shift+M`） | 右侧栏 Webview（`http://127.0.0.1:3412/embed`） |
+| **OpenCode Desktop & CLI** | 本地 MCP + SolidJS 右侧栏伴侣插件（`mc-instances-companion`） | `/mc-instances`（无 MC 工程自动隐藏） |
+| **Claude Code / Claude Desktop / Codex / Kimi / Gemini CLI** | 通用 Stdio MCP（`bin/mc-instances-mcp.mjs`）+ MCP Apps（`ui://mc-instances/panel`） | `open_mc_instances_panel` / `http://127.0.0.1:3412/embed` |
+
 ## 用法（对着 Agent 说人话就行）
 
 ```
@@ -68,7 +89,9 @@ Agent 会调用下面这几个工具：
 | `mc_ide_config` | 为全部或某个工程生成 IntelliJ 运行配置（`server: true` 则生成 `runServer` 版本） |
 | `mc_instance_delete` | 删除实例目录 |
 | `mc_instance_launch` | **在后台直接拉起实例**（`gradlew runClient -Pinstance=…`），立即返回 pid 与日志路径，游戏继续跑 |
+| `mc_instance_stop` | 按 `launchId` 或 `runConfigName` 干净终止整个运行中进程树 |
 | `mc_instance_launch_log` | 读 **Gradle 侧**启动日志（`logs/launch-<实例>-<side>.log`），构建/依赖报错在这里 |
+| `open_mc_instances_panel` | 唤起独立面板服务（`:3412`）并返回 Antigravity 侧边栏链接与内嵌地址 |
 
 ## 配置
 
