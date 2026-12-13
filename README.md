@@ -1,157 +1,178 @@
-# dsh-mc-instances
+<div align="center">
 
-English | [中文](README.zh.md)
+<img src="assets/icon-180.png" width="88" height="88" alt="dsh-mc-instances icon">
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+# dsh-mc-instances · MC Instances Manager
 
-<img src="assets/icon-180.png" width="96" height="96" alt="dsh-mc-instances icon" align="right">
+**PCL2-style Minecraft Mod-Testing Instance Manager & Universal Multi-Harness MCP Launcher**
 
-> **Right sidebar entry**: once the plugin loads, the session's right sidebar gains an “MC instances” tab. The “Minecraft instance manager” card on the guide page and the MC instances button in the session header open the same PCL2-style panel — instance cards, one-click start/stop, mod toggles and game/Gradle logs. Disabling the plugin removes these entry points; the panel only writes `run/`, `.idea/runConfigurations/`, and launch logs under the project's `logs/`, never project files.
+English | [简体中文](README.zh.md)
 
-**Manage Minecraft mod-testing instances across DeepSeek Harness, Google Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, and Gemini CLI.**
+[![Release](https://img.shields.io/github/v/release/xin070710/dsh-mc-instances?style=flat-square&color=2ea44f)](https://github.com/xin070710/dsh-mc-instances/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg?style=flat-square)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
+[![MCP](https://img.shields.io/badge/MCP-10%20Tools%20%2B%20UI-4f8cff?style=flat-square)](bin/mc-instances-mcp.mjs)
+[![Harnesses](https://img.shields.io/badge/harnesses-9%20supported-8b5cf6?style=flat-square)](#multi-harness-support)
 
-<img src="docs/preview.svg" alt="PCL2-style instance manager preview" width="900">
+[Features](#-features) · [Supported Harnesses](#-multi-harness-support) · [Install](#-install) · [Agent Tools](#-agent--mcp-tools-10) · [Configuration](#-configuration) · [Changelog](CHANGELOG.md)
 
-It manages the instance-isolation setup every mod dev ends up building: each project runs
-`gradlew runClient -Pinstance=<name>` to point the game directory at its own `run/<name>/`,
-with its own `mods/ config/ saves/ logs/`.
+</div>
 
-The annoying part is that those instances never show up in the IDE run dropdown, and each
-`mods/` folder has to be filled by hand. This plugin turns the whole ritual into one sentence
-or one click.
+---
 
-## What you get
+<p align="center">
+  <img src="docs/preview.svg" alt="PCL2-style MC Instances Manager Preview" width="900">
+</p>
 
-| Capability | Detail |
+**Manage isolated Fabric / NeoForge / Forge test instances from inside your AI coding harness — with one click or one sentence.**
+
+Every Minecraft mod developer ends up maintaining per-instance test directories (`gradlew runClient -Pinstance=<name>` → `run/<name>/{mods,config,saves,logs}`). Normally those isolated instances never appear in IntelliJ's run dropdown, swapping test mod packs requires manual file juggling, and logs are scattered across folders.
+
+Originally built for **DeepSeek Harness (DSH)** and expanded in **v1.1.0** into a **zero-dependency, multi-harness companion suite**, `dsh-mc-instances` shares one unified core (`src/` + persisted `~/.dsh/mc-instances/launches.json`) across **9 AI harnesses** — never modifying your Gradle build scripts and never deleting mods when toggling them off.
+
+> [!TIP]
+> **Using Blockbench for Minecraft models too?** Pairs seamlessly with [**Blockbench Harness Hub**](https://github.com/xin070710/blockbench-harness-hub) — its live 3D studio automatically detects `dsh-mc-instances` and adds a 1-click **`▶ MC 实例`** jump button to launch and test your exported models in-game.
+
+---
+
+## ✨ Features
+
+| Area | Capability |
 |---|---|
-| **PCL2-style sidebar panel** | An “MC instances” tab in the session's right sidebar: cards grouped by project with loader, MC version, JDK, mod count and last activity; search, loader filters and a running filter. Detects the current session workspace; auto-hide is on by default |
-| **Filter / sort** | A “Filter / sort” toolbar button: filter by loader, MC version, running state, has mods, or multi-instance projects; versions sort descending by default, and you can sort by last activity, instance name, project path, loader, mod count or running state in either direction; instances launched in the last 24 hours are pinned in their own group at the top |
-| **Launch / stop** | Starts `gradlew runClient -Pinstance=…` (or the server) from the panel, shows PID and uptime, and stops the whole process tree; Gradle output goes to the project's `logs/launch-*.log` |
-| **Game and Gradle logs** | Two log views with auto-refresh and error/warning highlighting, plus copy-path and reveal-in-file-manager actions |
-| **List instances** | Finds every project that supports instance isolation plus all of its instances (including the default `run/`), with loader, MC version, JDK, mod count and last-played time |
-| **One-click IDE configs** | Writes `.idea/runConfigurations/<project>-<instance>.run` so each instance appears in the IntelliJ run dropdown — pick it, hit the green triangle, debug/breakpoints included |
-| **Create instance** | Makes `run/<name>/{mods,config,saves,logs}` and inherits the default instance's `options.txt` |
-| **Mod toggles** | Enable/disable by renaming `xxx.jar` ⇄ `xxx.jar.disabled` — nothing gets deleted, switching test setups is instant; also “keep only this one” |
-| **Pick mods from the workspace** | Collects candidate jars from `_shared/`, `_mods/`, every `run/mods` and `run/<instance>/mods`, then imports them into the target instance |
-| **Read logs** | Tails the instance's `logs/latest.log` so you can see whether a mod loaded or crashed |
-| **Delete instance** | Removes `run/<instance>/` (the default `run/` is protected) |
+| **PCL2-Style Live Panel** | Grouped by project with loader (`Fabric` / `NeoForge` / `Forge`), MC version, JDK, mod count, and last-active time. Supports search, loader/version/running/mod/multi-instance filters, custom sorting, and pins instances launched within the last 24 hours at the top. |
+| **Workspace-Aware Auto-Hide** | Auto-detects the active session workspace (including subdirectories & parent). When no MC projects exist nearby, header buttons and guide cards auto-hide cleanly (`Ctrl+Alt+M` / `⌘⌥M` always opens the panel on demand). |
+| **1-Click Launch & Clean Stop** | Starts `gradlew runClient -Pinstance=…` (or `runServer`) in the background with live PID and uptime, persists active launches across reloads to prevent duplicates, and cleanly terminates the entire process tree (graceful close → 5s fallback kill). |
+| **Dual Log Viewer** | Live auto-refreshing **Game log** (`run/<instance>/logs/latest.log`) and **Gradle launch log** (`logs/launch-<instance>-<side>.log`) with error/warning highlighting and bounded tail reading (512 KiB cap, zero OOM risk). |
+| **Non-Destructive Mod Toggles** | Enable/disable by renaming `xxx.jar` ⇄ `xxx.jar.disabled` (zero deletion), **Keep Only** single-mod isolation, and 1-click workspace candidate import from `_shared/`, `_mods/`, and sibling instances. |
+| **IntelliJ Run Configs** | Writes standard `.idea/runConfigurations/<project>-<instance>.run` (`GradleRunConfiguration`) with automatic prefix disambiguation when duplicate project names exist (e.g. `Fabric/example-mod` vs `NeoForge/example-mod`). |
+| **Broad Gradle & JDK Support** | Detects Groovy (`build.gradle`), Kotlin DSL (`build.gradle.kts`), wrapper-less `settings.gradle` projects, plain projects without `-Pinstance`, and JDK 8 / 17 / 21 / 25 automatically. |
 
-## Install
+---
 
-From the plugin market (recommended): open **Plugins → Plugin Market**, search for “MC instances” or `dsh-mc-instances`, and install.
+## 🧩 Multi-Harness Support
 
-Or install directly from GitHub (no build step):
+All 9 harnesses share the exact same scanning engine, process registry (`~/.dsh/mc-instances/launches.json`), and zero-hardcode path resolver (`~/.dsh/mc-instances/paths.json`):
+
+| Harness | Integration | Sidebar / UI Entry |
+|---|---|---|
+| **DeepSeek Harness (DSH)** | Native Cordis plugin (`src/index.js`, `client.js`) + skill | Native right-sidebar **MC instances** tab (`Ctrl+Alt+M`) |
+| **Google Antigravity (v2.x)** | Stdio MCP (10 tools) + sidecar UI plugin (`mc-instances`) + rules & skill | Native sidecar pane: `sidecar://mc-instances/mc-instances/` |
+| **Antigravity IDE / VS Code** | Stdio MCP + Webview sidebar extension (`adapters/vscode-mc-instances`) | Auxiliary bar webview (`Ctrl+Shift+M`) |
+| **OpenCode Desktop & CLI** | Local MCP + SolidJS companion (`adapters/opencode-mc-instances`) | `/mc-instances` panel (auto-hides on non-MC workspaces) |
+| **Claude Code CLI** | Universal Stdio MCP + `mc-instances` skill | `open_mc_instances_panel` → `http://127.0.0.1:3412/embed` |
+| **Claude Desktop (MSIX v6+)** | Universal Stdio MCP + MCP App (`ui://mc-instances/panel`) | Inline MCP App / `http://127.0.0.1:3412/embed` *(Free plan has no right-side browser pane; paid `Code` tab supports Preview split)* |
+| **OpenAI Codex (Desktop & CLI)** | `config.toml` MCP + MCP App + skill | `open_mc_instances_panel` / `http://127.0.0.1:3412/embed` |
+| **Kimi Desktop & Daimon** | Daimon & Kimi Code MCP | Workbench browser (`http://127.0.0.1:3412/embed`) |
+| **Gemini CLI** | `~/.gemini/settings.json` Stdio MCP | `open_mc_instances_panel` → `http://127.0.0.1:3412/embed` |
+
+---
+
+## 📦 Install
+
+### Option A — DeepSeek Harness Plugin Market (DSH Users)
+
+Open **Plugins → Plugin Market**, search for **`MC instances`** or **`dsh-mc-instances`**, and click Install. Or install directly from GitHub:
 
 ```sh
 dsh plugin --profile web add github:xin070710/dsh-mc-instances
 ```
 
-Restart `dsh web`. No further configuration needed. On Desktop, install from **Settings → Plugins** so it lands in the profile the app actually uses.
+Restart `dsh web` (on Desktop, install via **Settings → Plugins** so it targets the active desktop profile).
 
-### Multi-Harness 1-Click Install (Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, Gemini CLI)
-
-Clone the repository and run the portable installer (`v1.1.0+`):
+### Option B — 1-Click Multi-Harness Installer (Antigravity, OpenCode, VS Code, Claude, Codex, Kimi, Gemini CLI)
 
 ```sh
 git clone https://github.com/xin070710/dsh-mc-instances.git
 cd dsh-mc-instances
+
+# Inspect all detected AI harnesses on this machine
 npm run status
+
+# Install MCP, sidecar/sidebar UI adapters, rules & skills for every detected harness
 npm run install-all
-# Or pin a default workspace:
+
+# Optional: pin a default Minecraft mod workspace during install
 node bin/install-all-harnesses.mjs --install-all --workspace="/path/to/your/mc-mods"
 ```
 
-| Harness | Installed Component | Sidebar / UI Entry |
-|---|---|---|
-| **DeepSeek Harness (DSH)** | Native Cordis plugin + skill | Right-sidebar `MC instances` tab |
-| **Google Antigravity (v2.x)** | Stdio MCP (10 tools) + sidecar plugin (`mc-instances`) + rules & skill | `sidecar://mc-instances/mc-instances/` |
-| **Antigravity IDE / VS Code** | Stdio MCP + sidebar webview extension (`Ctrl+Shift+M`) | Auxiliary bar webview (`http://127.0.0.1:3412/embed`) |
-| **OpenCode Desktop & CLI** | Local MCP + SolidJS companion (`mc-instances-companion`) | `/mc-instances` panel (auto-hides on non-MC workspaces) |
-| **Claude Code / Claude Desktop / Codex / Kimi / Gemini CLI** | Universal Stdio MCP (`bin/mc-instances-mcp.mjs`) + MCP Apps (`ui://mc-instances/panel`) | `open_mc_instances_panel` / `http://127.0.0.1:3412/embed` |
+> Standalone web panel server can also be started anytime via `npm run server` → `http://127.0.0.1:3412/embed`.
 
-## Usage
+---
 
-Just talk to the agent:
+## 🛠️ Agent & MCP Tools (10)
 
-```
+Just ask your agent in natural language:
+
+```text
 list my Minecraft test instances
 create an instance called dev2 for example-mod and copy JEI into it
 keep only Pixelmon enabled in example-mod-dev2
-generate the IDE run configurations
-example-mod-dev2 crashed on launch, show me the log
+launch NeoForge/example-mod:: and show me the startup log
+generate IntelliJ run configurations for all projects
 ```
-
-Tools it can call:
 
 | Tool | Purpose |
 |---|---|
-| `mc_instances` | `action: list` for everything, `action: detail` for one instance |
-| `mc_instance_create` | Create an instance; optionally copy a whole `mods/` set from another instance |
-| `mc_mods` | `list` / `enable` / `disable` / `only` / `import` / `remove` / `candidates` |
-| `mc_instance_log` | Tail an instance log (120 lines by default, up to 2000) |
-| `mc_instance_launch` | Launch an instance in the background (`gradlew runClient -Pinstance=…`), returning the PID and log path immediately |
-| `mc_instance_stop` | Stop a running instance process tree cleanly by `launchId` or `runConfigName` |
-| `mc_instance_launch_log` | Tail the Gradle-side launch log (`logs/launch-<instance>-<side>.log`) |
-| `mc_ide_config` | Write IntelliJ run configs for all or one project (`server: true` → `runServer`) |
-| `mc_instance_delete` | Delete an instance directory |
-| `open_mc_instances_panel` | Ensure the local panel server (`:3412`) is running and return the Antigravity sidecar / embed URL |
+| `mc_instances` | `action: list` scans all projects & instances; `action: detail` inspects one instance (supports `instanceId` disambiguation such as `NeoForge/example-mod::`) |
+| `mc_instance_create` | Creates `run/<name>/{mods,config,saves,logs}`, inherits `options.txt`, optionally copies mods, and writes the IntelliJ `.run` config |
+| `mc_mods` | `list` / `enable` / `disable` / `only` / `import` / `remove` / `candidates` (non-destructive `.jar` ⇄ `.jar.disabled` toggle) |
+| `mc_instance_launch` | Launches `gradlew runClient -Pinstance=…` (or `runServer`) detached in background and returns `launchId`, PID, and log path immediately |
+| `mc_instance_stop` | Cleanly stops a running instance process tree by `launchId` or `runConfigName` |
+| `mc_instance_log` | Reads bounded tail of game log (`run/<instance>/logs/latest.log`, default 120 lines, up to 2000) |
+| `mc_instance_launch_log` | Reads bounded tail of Gradle launch log (`logs/launch-<instance>-<side>.log`) |
+| `mc_ide_config` | Writes `.idea/runConfigurations/*.run` for IntelliJ IDEA (`server: true` → `runServer`) |
+| `mc_instance_delete` | Removes an isolated `run/<instance>/` directory (default `run/` and active launches are protected) |
+| `open_mc_instances_panel` | Ensures the local panel server (`:3412`) is running and returns the Antigravity sidecar link + browser embed URL |
 
-## Configuration
+---
 
-Workspace resolution: tool argument `workspace` → env `DSH_MC_WORKSPACE` → process current directory. The panel prefers registered DSH workspaces and respects the auto-hide setting before switching.
+## ⚙️ Configuration
+
+**Workspace resolution order**: tool argument `workspace` → environment variable `DSH_MC_WORKSPACE` → saved `~/.dsh/mc-instances/paths.json` → process current directory. (In Antigravity sidecar & DSH, the panel automatically follows the active session workspace.)
 
 ```sh
-DSH_MC_WORKSPACE=D:\path\to\your\mods dsh web
+DSH_MC_WORKSPACE=/path/to/your/mods dsh web
 ```
 
-You can also set the default workspace on the plugin row in the profile's `cordis.patch.yml` (the public repo contains no machine-specific paths):
+Or configure the default workspace inside DSH's `cordis.patch.yml`:
 
 ```yaml
 - id: mc-instances
   name: dsh-mc-instances
   config:
-    workspace: D:\path\to\your\mods
+    workspace: /path/to/your/mods
 ```
 
-JDK resolution: project `gradle.properties` (`org.gradle.java.home`) → `DSH_MC_JDK17/21/25` → `JAVA_HOME` → common install directories (`C:\Program Files\Java`, Eclipse Adoptium, Microsoft, `~/.jdks`, `/usr/lib/jvm`, and similar).
+**JDK resolution order**: project `gradle.properties` (`org.gradle.java.home`, ignoring `#` comments) → `DSH_MC_JDK17/21/25` → `JAVA_HOME` → exact major-version match across common JDK directories (`C:\Program Files\Java`, Eclipse Adoptium, Microsoft, `~/.jdks`, `/usr/lib/jvm`).
 
-## IntelliJ workflow
+---
 
-1. Ask the agent to “generate the IDE run configurations” (or call `mc_ide_config`)
-2. In IntelliJ, click **Reload** in the Gradle panel once so it picks up the new configurations
-3. Pick `example-mod-dev2` in the run dropdown and hit the green triangle
-4. Ask the agent to tail that instance's log to confirm the mods loaded
+## 🔒 Safety & Behaviour Contract
 
-## Behaviour contract
+- **Zero build-script edits**: Only reads `build.gradle` / `build.gradle.kts` / `settings.gradle`; writes stay strictly inside `run/`, `.idea/runConfigurations/`, and `logs/`.
+- **Safe local API**: Loopback-only (`127.0.0.1` / `localhost`) + custom header gate (`x-dsh-mc-panel`) or per-session Antigravity sidecar token; refuses `../` path traversal, shell metacharacters, and launching executables from "open folder".
+- **Bounded scans & memory**: Directory scans are capped at 5000 dirs / 3s; log reads use bounded 512 KiB tail slices.
+- **Zero runtime npm dependencies**: Pure Node.js (`>=20`); `@deepseek-ai/dsh-tools` is an optional peer dependency with a built-in fallback.
 
-- **Auto-hide when no nearby instances (configurable).** On by default. The scan covers the current workspace (including subdirectories) and its direct parent; when neither has an MC project/instance, the session-header MC instances button and the MC instances card on the right-sidebar guide both disappear, and the panel stops auto-switching to other workspaces. Press **Ctrl+Alt+M** (⌘⌥M on macOS) to open the panel while every entry is hidden, then turn auto-hide off from the gear “MC instance settings.” The setting is saved in this browser / desktop profile.
-- **Plain projects are recognized too.** A standard Minecraft project without `-Pinstance` isolation still appears with its default `run/` instance; it just cannot create additional isolated instances. Projects that ship only `gradlew` (no `.bat`) try Git Bash on Windows.
-- **Never edits your build scripts.** It only reads `build.gradle` to detect loader/version/JDK; writes happen in `run/` and `.idea/runConfigurations/`.
-- **Never deletes mod files on disable** — it renames them.
-- **The default `run/` instance cannot be deleted**, and a running instance is never deleted.
-- **Duplicate project names are distinguished.** Workspaces can contain `Fabric\example` and `NeoForge\example`; the panel uses project-relative-path + instance name as the identity, and generated IDE configurations get a project prefix when two run-configuration names collide (for example `Fabric-example-default`).
-- **Launch records persist.** Running instances are recorded in `%DSH_HOME%/mc-instances/launches.json`, so a Host plugin reload still refuses a duplicate launch. Stop asks the process tree to close first and only force-kills after 5 seconds.
-- **Only safe paths open.** The Host API accepts loopback pages with the panel header only; “open folder” is limited to scanned instance/project directories and log, text, or image files, and refuses executables. Remote entries such as dsh-pocket cannot use the panel (Agent tools still work).
-- **Scans are bounded** to 5000 directories / 3 seconds, so picking a drive root cannot hang the panel.
-- **Zero runtime dependencies** — file operations are plain Node; `@deepseek-ai/dsh-tools` is the only peer dependency.
-- Generated `.run` files use the same format as existing IntelliJ Gradle configurations (`GradleRunConfiguration` + `runClient` + `-Pinstance=<name>`).
+---
 
-## Development
+## 🧑‍💻 Architecture & Development
 
 ```sh
-node --test
+npm test          # Runs all 26 unit, regression & multi-harness tests
+npm run pack:dry  # Preview files included in the release package
 ```
 
-- `src/profiles.js` — pure Node scanning and instance operations, unit-testable without DSH
-- `src/index.js` — DSH tool layer (`defineTool`) exposed to the agent
-- `src/panel-api.js` — Host HTTP API for the right-sidebar panel (loopback + custom-header gate)
-- `client.js` — browser-side tab, guide card and header button
-- `tests/` — pure logic, tool-layer end-to-end, panel API and launch/stop
+- `src/profiles.js` — pure Node.js workspace scanner, Gradle/JDK resolver, mod & instance operations
+- `src/launcher.js` — background process-tree launcher, persistent `launches.json` registry & log tailer
+- `src/panel-api.js` — shared panel runtime & loopback-gated HTTP API
+- `src/index.js` & `client.js` — native DeepSeek Harness Cordis plugin & React sidebar UI
+- `bin/` — universal Stdio MCP + MCP Apps server (`mc-instances-mcp.mjs`), standalone HTTP panel (`mc-instances-server.mjs`, `panel-ui.mjs`), portable path resolver (`resolve-paths.mjs`), and multi-harness installer (`install-all-harnesses.mjs`)
+- `adapters/` — native extensions for Google Antigravity 2.x, Antigravity IDE / VS Code, and OpenCode
+- `tests/` — pure logic, bugfix regressions, panel API, launch/stop, and multi-harness end-to-end tests
 
-The tool tests use `@deepseek-ai/dsh-tools` when it resolves (the DSH installation provides it), and fall back to a bundled implementation otherwise, so the plugin also loads from a git source.
+Issues and PRs are welcome! Community market entry for DSH: [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (`xin070710__dsh-mc-instances.yml`).
 
-Issues and PRs are welcome. To list the plugin in the community market, see [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin); the entry file for this repo is `xin070710__dsh-mc-instances.yml`.
+## 📄 License
 
-## License
-
-MIT © dsh-mc-instances contributors
+[MIT](LICENSE) © dsh-mc-instances contributors
